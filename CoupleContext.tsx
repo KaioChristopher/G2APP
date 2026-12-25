@@ -4,6 +4,7 @@ import { errMsg } from './errors'
 import { formatBRL } from './format'
 import { useAuth } from './AuthContext'
 import { useUI } from './UIContext'
+import { describeTransaction, txKind } from './notify'
 import type { Category, Couple, PayMethod, Profile, Transaction, TxType } from './types'
 
 export interface TxInput {
@@ -30,7 +31,7 @@ interface CoupleState {
   loading: boolean
   error: string | null
   live: boolean
-  reload(): Promise<void>
+  reload(announce?: boolean): Promise<void>
   memberName(id: string | null): string
   /** "você" quando for a própria pessoa, senão o primeiro nome do parceiro */
   byLabel(id: string | null): string
@@ -46,7 +47,12 @@ interface CoupleState {
 
 const Ctx = createContext<CoupleState | null>(null)
 
-const normalizeTx = (t: Transaction): Transaction => ({ ...t, amount: Number(t.amount), payment_method: t.payment_method ?? null })
+const normalizeTx = (t: Transaction): Transaction => ({
+  ...t,
+  amount: Number(t.amount),
+  payment_method: t.payment_method ?? null,
+  updated_by: t.updated_by ?? null,
+})
 
 const sortTx = (a: Transaction, b: Transaction) =>
   a.date === b.date ? (a.created_at < b.created_at ? 1 : -1) : a.date < b.date ? 1 : -1
@@ -76,7 +82,7 @@ async function fetchAllTransactions(): Promise<Transaction[]> {
 
 export function CoupleProvider({ coupleId, children }: { coupleId: string; children: ReactNode }) {
   const { userId } = useAuth()
-  const { showToast } = useUI()
+  const { alertPartner } = useUI()
 
   const [couple, setCouple] = useState<Couple | null>(null)
   const [members, setMembers] = useState<Profile[]>([])
@@ -86,38 +92,69 @@ export function CoupleProvider({ coupleId, children }: { coupleId: string; child
   const [error, setError] = useState<string | null>(null)
   const [live, setLive] = useState(false)
 
+  // Cópias "atuais" para os eventos em tempo real enxergarem sempre o dado mais novo
   const membersRef = useRef<Profile[]>([])
   membersRef.current = members
+  const categoriesRef = useRef<Category[]>([])
+  categoriesRef.current = categories
+  const transactionsRef = useRef<Transaction[]>([])
+  transactionsRef.current = transactions
   const userIdRef = useRef<string | null>(userId)
   userIdRef.current = userId
+  const ownDeletes = useRef<Set<string>>(new Set())
+  const loadedOnce = useRef(false)
+
+  const firstName = useCallback((id: string | null) => {
+    const name = membersRef.current.find((m) => m.id === id)?.display_name
+    return (name || 'Seu par').split(' ')[0]
+  }, [])
 
   const loadMembers = useCallback(async () => {
     const { data, error: e } = await supabase.from('profiles').select('id, display_name, couple_id').eq('couple_id', coupleId)
     if (!e && data) setMembers(data as Profile[])
   }, [coupleId])
 
-  const reload = useCallback(async () => {
-    try {
-      const [c, m, cat, tx] = await Promise.all([
-        supabase.from('couples').select('*').eq('id', coupleId).single(),
-        supabase.from('profiles').select('id, display_name, couple_id').eq('couple_id', coupleId),
-        supabase.from('categories').select('*'),
-        fetchAllTransactions(),
-      ])
-      if (c.error) throw c.error
-      if (m.error) throw m.error
-      if (cat.error) throw cat.error
-      setCouple(c.data as Couple)
-      setMembers((m.data ?? []) as Profile[])
-      setCategories(((cat.data ?? []) as Category[]).sort(sortCat))
-      setTransactions(tx)
-      setError(null)
-    } catch (e) {
-      setError(errMsg(e))
-    } finally {
-      setLoading(false)
-    }
-  }, [coupleId])
+  const reload = useCallback(
+    async (announce = false) => {
+      try {
+        const [c, m, cat, tx] = await Promise.all([
+          supabase.from('couples').select('*').eq('id', coupleId).single(),
+          supabase.from('profiles').select('id, display_name, couple_id').eq('couple_id', coupleId),
+          supabase.from('categories').select('*'),
+          fetchAllTransactions(),
+        ])
+        if (c.error) throw c.error
+        if (m.error) throw m.error
+        if (cat.error) throw cat.error
+
+        // Avisar o que o parceiro lançou enquanto o app estava fechado ou desconectado
+        if (announce && loadedOnce.current) {
+          const known = new Set(transactionsRef.current.map((t) => t.id))
+          const me = userIdRef.current
+          const added = tx.filter((t) => !known.has(t.id) && t.created_by && t.created_by !== me)
+          const cats = ((cat.data ?? []) as Category[])
+          if (added.length === 1) {
+            alertPartner(`${firstName(added[0].created_by)} adicionou ${txKind(added[0])}`, describeTransaction(added[0], cats))
+          } else if (added.length > 1) {
+            const sample = added.slice(0, 3).map((t) => `${t.description} (${formatBRL(t.amount)})`).join(' · ')
+            alertPartner(`${firstName(added[0].created_by)} fez ${added.length} lançamentos`, sample + (added.length > 3 ? ' …' : ''))
+          }
+        }
+
+        setCouple(c.data as Couple)
+        setMembers((m.data ?? []) as Profile[])
+        setCategories(((cat.data ?? []) as Category[]).sort(sortCat))
+        setTransactions(tx)
+        setError(null)
+        loadedOnce.current = true
+      } catch (e) {
+        setError(errMsg(e))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [coupleId, alertPartner, firstName],
+  )
 
   const upsertTx = useCallback((row: Transaction) => {
     setTransactions((prev) => {
@@ -137,10 +174,10 @@ export function CoupleProvider({ coupleId, children }: { coupleId: string; child
     void reload()
   }, [reload])
 
-  // Ao voltar para o app (aba/tela reativada), sincroniza de novo por segurança
+  // Ao voltar para o app (aba/tela reativada), sincroniza e avisa o que o parceiro fez nesse meio tempo
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void reload()
+      if (document.visibilityState === 'visible') void reload(true)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -152,18 +189,28 @@ export function CoupleProvider({ coupleId, children }: { coupleId: string; child
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const onTx = (payload: any) => {
+      const me = userIdRef.current
+
       if (payload.eventType === 'DELETE') {
         const id = payload.old?.id as string | undefined
-        if (id) setTransactions((prev) => prev.filter((t) => t.id !== id))
+        if (!id) return
+        const gone = transactionsRef.current.find((t) => t.id === id)
+        const mine = ownDeletes.current.delete(id)
+        setTransactions((prev) => prev.filter((t) => t.id !== id))
+        if (gone && !mine) {
+          alertPartner(`Um lançamento foi excluído`, describeTransaction(gone, categoriesRef.current))
+        }
         return
       }
+
       const row = normalizeTx(payload.new as Transaction)
       if (row.couple_id !== coupleId) return
       upsertTx(row)
-      if (payload.eventType === 'INSERT' && row.created_by && row.created_by !== userIdRef.current) {
-        const who = membersRef.current.find((m) => m.id === row.created_by)?.display_name || 'Seu par'
-        const verb = row.type === 'income' ? 'registrou a receita' : 'registrou a despesa'
-        showToast(`${who} ${verb} ${row.description} (${formatBRL(row.amount)})`)
+
+      if (payload.eventType === 'INSERT' && row.created_by && row.created_by !== me) {
+        alertPartner(`${firstName(row.created_by)} adicionou ${txKind(row)}`, describeTransaction(row, categoriesRef.current))
+      } else if (payload.eventType === 'UPDATE' && row.updated_by && row.updated_by !== me) {
+        alertPartner(`${firstName(row.updated_by)} editou ${txKind(row)}`, describeTransaction(row, categoriesRef.current))
       }
     }
 
@@ -197,8 +244,8 @@ export function CoupleProvider({ coupleId, children }: { coupleId: string; child
       .subscribe((status) => {
         setLive(status === 'SUBSCRIBED')
         if (status === 'SUBSCRIBED') {
-          // Se a conexão caiu e voltou, busca o que foi perdido nesse intervalo
-          if (subscribedBefore) void reload()
+          // Se a conexão caiu e voltou, busca (e avisa) o que foi perdido nesse intervalo
+          if (subscribedBefore) void reload(true)
           subscribedBefore = true
         }
       })
@@ -206,7 +253,7 @@ export function CoupleProvider({ coupleId, children }: { coupleId: string; child
     return () => {
       void supabase.removeChannel(channel)
     }
-  }, [coupleId, reload, loadMembers, upsertTx, upsertCat, showToast])
+  }, [coupleId, reload, loadMembers, upsertTx, upsertCat, alertPartner, firstName])
 
   const memberName = useCallback(
     (id: string | null) => {
@@ -250,8 +297,12 @@ export function CoupleProvider({ coupleId, children }: { coupleId: string; child
   )
 
   const deleteTransaction = useCallback(async (id: string) => {
+    ownDeletes.current.add(id)
     const { error: e } = await supabase.from('transactions').delete().eq('id', id)
-    if (e) throw new Error(errMsg(e))
+    if (e) {
+      ownDeletes.current.delete(id)
+      throw new Error(errMsg(e))
+    }
     setTransactions((prev) => prev.filter((t) => t.id !== id))
   }, [])
 

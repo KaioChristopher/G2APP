@@ -184,8 +184,13 @@ format.ts · stats.ts · supabase.ts · ...      utilitários
 
 ## Atualizações
 
-**Forma de pagamento e gastos por pessoa**
-1. Primeiro rode `atualizacao-forma-pagamento.sql` no SQL Editor do Supabase (ele só adiciona uma coluna; nenhum dado é perdido).
-2. Depois envie os arquivos novos ao GitHub, substituindo os de mesmo nome. O Netlify publica sozinho.
+**Atualização 2: avisos do parceiro, forma de pagamento e gastos por pessoa**
+1. Primeiro rode `atualizacao-2-avisos.sql` no SQL Editor do Supabase (só adiciona colunas; nenhum dado é perdido; já inclui a atualização anterior).
+2. Depois envie **todos** os arquivos desta pasta ao GitHub, substituindo os de mesmo nome. O Netlify publica sozinho.
 
-Novidades: cada despesa pode ser marcada como Cartão, Pix / transferência ou Dinheiro; há filtro por forma de pagamento em Lançamentos; Relatórios ganhou "Quem gastou quanto" e "Forma de pagamento"; a tela Início mostra a divisão do mês entre os dois.
+Novidades:
+- **Avisos do parceiro:** quando o seu par adicionar, editar ou excluir um lançamento, aparece uma mensagem dizendo o que foi, com som e vibração (app aberto) ou notificação do celular (app em segundo plano). Configure em Configurações → Avisos do seu par. Se o app ficou fechado, o aviso aparece ao abrir de novo.
+- Cada despesa pode ser marcada como Cartão, Pix / transferência ou Dinheiro, com filtro em Lançamentos e seção própria em Relatórios.
+- Relatórios e Início mostram quanto cada um gastou.
+
+Limite: o navegador só entrega o aviso enquanto o app está aberto ou em segundo plano. Para avisar com o app totalmente fechado seria preciso um servidor de notificações push (possível numa próxima etapa). No iPhone, a vibração não existe e a notificação só funciona com o app instalado na tela inicial.

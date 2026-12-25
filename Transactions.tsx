@@ -7,7 +7,7 @@ import PageHeader from './PageHeader'
 import TransactionRow from './TransactionRow'
 import { totals } from './stats'
 import { dayHeading, formatBRL, monthLabel } from './format'
-import type { Transaction } from './types'
+import { PAY_METHODS, type PayMethod, type Transaction } from './types'
 
 type TypeFilter = 'all' | 'expense' | 'income'
 
@@ -20,6 +20,7 @@ export default function Transactions() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [categoryId, setCategoryId] = useState('')
   const [allMonths, setAllMonths] = useState(false)
+  const [payFilter, setPayFilter] = useState<'' | PayMethod | 'none'>('')
 
   const filtered = useMemo(() => {
     const q = norm(query.trim())
@@ -27,10 +28,14 @@ export default function Transactions() {
       if (!allMonths && !t.date.startsWith(month)) return false
       if (typeFilter !== 'all' && t.type !== typeFilter) return false
       if (categoryId && t.category_id !== categoryId) return false
+      if (payFilter) {
+        if (t.type !== 'expense') return false
+        if (payFilter === 'none' ? t.payment_method !== null : t.payment_method !== payFilter) return false
+      }
       if (q && !norm(t.description).includes(q) && !norm(t.notes ?? '').includes(q)) return false
       return true
     })
-  }, [transactions, month, allMonths, typeFilter, categoryId, query])
+  }, [transactions, month, allMonths, typeFilter, categoryId, payFilter, query])
 
   const sums = useMemo(() => totals(filtered), [filtered])
 
@@ -104,6 +109,18 @@ export default function Transactions() {
               <option key={c.id} value={c.id}>{c.name}{typeFilter === 'all' ? ` (${c.kind === 'expense' ? 'despesa' : 'receita'})` : ''}</option>
             ))}
           </select>
+          <select
+            className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium"
+            value={payFilter}
+            onChange={(e) => setPayFilter(e.target.value as '' | PayMethod | 'none')}
+            aria-label="Filtrar por forma de pagamento"
+          >
+            <option value="">Todas as formas</option>
+            {PAY_METHODS.map((m) => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+            <option value="none">Não informado</option>
+          </select>
         </div>
       </div>
 
@@ -117,7 +134,7 @@ export default function Transactions() {
         <p className="py-16 text-center text-muted" role="status">Carregando…</p>
       ) : groups.length === 0 ? (
         <div className="card p-8 text-center">
-          <p className="font-semibold">{query || categoryId || typeFilter !== 'all' ? 'Nada encontrado com esses filtros' : `Sem lançamentos em ${monthLabel(month)}`}</p>
+          <p className="font-semibold">{query || categoryId || payFilter || typeFilter !== 'all' ? 'Nada encontrado com esses filtros' : `Sem lançamentos em ${monthLabel(month)}`}</p>
           <p className="mt-1 text-sm text-muted">Toque em “+” para registrar um novo.</p>
         </div>
       ) : (

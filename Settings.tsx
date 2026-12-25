@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext'
 import { useCouple } from './CoupleContext'
 import PageHeader from './PageHeader'
 import CategorySheet from './CategorySheet'
+import NotificationsCard from './NotificationsCard'
 import { errMsg } from './errors'
 import { formatInvite, inviteLink } from './invite'
 import type { Category, TxType } from './types'
@@ -132,6 +133,8 @@ export default function SettingsPage() {
           <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">Vocês dois estão conectados. Tudo que um lança aparece na hora para o outro.</p>
         )}
       </section>
+
+      <NotificationsCard />
 
       <CategoryList title="Categorias de despesas" kind="expense" items={expenseCats} onOpen={(category) => setCatSheet({ category, kind: 'expense' })} />
       <CategoryList title="Categorias de receitas" kind="income" items={incomeCats} onOpen={(category) => setCatSheet({ category, kind: 'income' })} />

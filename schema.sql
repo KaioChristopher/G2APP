@@ -49,6 +49,10 @@ create table if not exists public.transactions (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+-- Quem fez a última alteração (usado nos avisos para o parceiro).
+alter table public.transactions
+  add column if not exists updated_by uuid references auth.users (id) on delete set null;
+
 -- Forma de pagamento das despesas (cartão, pix/transferência, dinheiro). Opcional.
 alter table public.transactions
   add column if not exists payment_method text
@@ -107,6 +111,7 @@ begin
     new.created_by := old.created_by;
     new.created_at := old.created_at;
   end if;
+  new.updated_by := auth.uid();
   new.updated_at := now();
   return new;
 end;
