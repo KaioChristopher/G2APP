@@ -49,6 +49,11 @@ create table if not exists public.transactions (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+-- Forma de pagamento das despesas (cartão, pix/transferência, dinheiro). Opcional.
+alter table public.transactions
+  add column if not exists payment_method text
+  check (payment_method in ('card', 'pix', 'cash'));
+
 create index if not exists transactions_couple_date_idx on public.transactions (couple_id, date desc);
 create index if not exists transactions_category_idx on public.transactions (category_id);
 

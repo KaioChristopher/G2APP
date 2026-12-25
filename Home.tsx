@@ -7,6 +7,7 @@ import { useUI } from './UIContext'
 import MonthPicker from './MonthPicker'
 import TransactionRow from './TransactionRow'
 import Avatars from './Avatars'
+import { SplitBar } from './PersonCharts'
 import { byCategory, cumulativeBalance, totals } from './stats'
 import { formatBRL, monthName } from './format'
 
@@ -80,6 +81,16 @@ export default function Home() {
         </section>
       ) : (
         <>
+          {members.length >= 2 && expense > 0 && (
+            <section className="card p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="font-bold">Quem gastou em {monthName(month)}</h2>
+                <Link to="/relatorios" className="btn-ghost">Detalhes</Link>
+              </div>
+              <SplitBar monthTx={monthTx} />
+            </section>
+          )}
+
           <section className="card p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-bold">Onde mais gastamos</h2>

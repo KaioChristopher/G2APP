@@ -5,7 +5,26 @@ import { useCouple } from './CoupleContext'
 import { useUI } from './UIContext'
 import { errMsg } from './errors'
 import { todayISO } from './format'
-import type { TxType } from './types'
+import { PAY_METHODS, type PayMethod, type TxType } from './types'
+
+const LAST_METHOD_KEY = 'g2app.forma'
+
+function readLastMethod(): PayMethod | null {
+  try {
+    const v = localStorage.getItem(LAST_METHOD_KEY)
+    return PAY_METHODS.some((m) => m.value === v) ? (v as PayMethod) : null
+  } catch {
+    return null
+  }
+}
+
+function saveLastMethod(m: PayMethod) {
+  try {
+    localStorage.setItem(LAST_METHOD_KEY, m)
+  } catch {
+    /* sem armazenamento: tudo bem */
+  }
+}
 
 export default function TransactionSheet() {
   const { composer } = useUI()
@@ -23,6 +42,7 @@ function Form() {
   const [amount, setAmount] = useState(tx?.amount ?? 0)
   const [date, setDate] = useState(tx?.date ?? todayISO())
   const [categoryId, setCategoryId] = useState<string | null>(tx?.category_id ?? null)
+  const [method, setMethod] = useState<PayMethod | null>(tx ? tx.payment_method : readLastMethod())
   const [notes, setNotes] = useState(tx?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -49,12 +69,14 @@ function Form() {
       amount,
       date,
       category_id: categoryId,
+      payment_method: type === 'expense' ? method : null,
       notes: notes.trim() ? notes.trim() : null,
     }
     setSaving(true)
     try {
       if (tx) await updateTransaction(tx.id, input)
       else await addTransaction(input)
+      if (input.payment_method) saveLastMethod(input.payment_method)
       showToast(tx ? 'Alterações salvas' : type === 'income' ? 'Receita salva' : 'Despesa salva')
       closeComposer()
     } catch (err) {
@@ -128,6 +150,25 @@ function Form() {
             {options.length === 0 && <p className="text-sm text-muted">Nenhuma categoria. Crie em Configurações.</p>}
           </div>
         </div>
+
+        {type === 'expense' && (
+          <div>
+            <span className="label">Forma de pagamento</span>
+            <div className="flex flex-wrap gap-2">
+              {PAY_METHODS.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => setMethod(method === m.value ? null : m.value)}
+                  aria-pressed={method === m.value}
+                  className={`chip ${method === m.value ? 'chip-on' : ''}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="label" htmlFor="tx-data">Data</label>

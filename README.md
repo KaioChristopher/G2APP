@@ -181,3 +181,11 @@ format.ts · stats.ts · supabase.ts · ...      utilitários
 | E-mail de confirmação não chega | Desative "Confirm email" ou configure SMTP (passo 3) |
 | Não atualiza em tempo real | Confira Database → Publications → `supabase_realtime` |
 | Link de e-mail abre `localhost` | Ajuste Site URL / Redirect URLs (passo 3) |
+
+## Atualizações
+
+**Forma de pagamento e gastos por pessoa**
+1. Primeiro rode `atualizacao-forma-pagamento.sql` no SQL Editor do Supabase (ele só adiciona uma coluna; nenhum dado é perdido).
+2. Depois envie os arquivos novos ao GitHub, substituindo os de mesmo nome. O Netlify publica sozinho.
+
+Novidades: cada despesa pode ser marcada como Cartão, Pix / transferência ou Dinheiro; há filtro por forma de pagamento em Lançamentos; Relatórios ganhou "Quem gastou quanto" e "Forma de pagamento"; a tela Início mostra a divisão do mês entre os dois.

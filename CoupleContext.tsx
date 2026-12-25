@@ -4,7 +4,7 @@ import { errMsg } from './errors'
 import { formatBRL } from './format'
 import { useAuth } from './AuthContext'
 import { useUI } from './UIContext'
-import type { Category, Couple, Profile, Transaction, TxType } from './types'
+import type { Category, Couple, PayMethod, Profile, Transaction, TxType } from './types'
 
 export interface TxInput {
   type: TxType
@@ -12,6 +12,7 @@ export interface TxInput {
   amount: number
   date: string
   category_id: string | null
+  payment_method: PayMethod | null
   notes: string | null
 }
 
@@ -45,7 +46,7 @@ interface CoupleState {
 
 const Ctx = createContext<CoupleState | null>(null)
 
-const normalizeTx = (t: Transaction): Transaction => ({ ...t, amount: Number(t.amount) })
+const normalizeTx = (t: Transaction): Transaction => ({ ...t, amount: Number(t.amount), payment_method: t.payment_method ?? null })
 
 const sortTx = (a: Transaction, b: Transaction) =>
   a.date === b.date ? (a.created_at < b.created_at ? 1 : -1) : a.date < b.date ? 1 : -1

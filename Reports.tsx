@@ -4,11 +4,13 @@ import { useUI } from './UIContext'
 import MonthPicker from './MonthPicker'
 import PageHeader from './PageHeader'
 import { Donut, IncomeExpenseBars, SpendingLine } from './Charts'
-import { byCategory, monthSeries, totals } from './stats'
+import { byCategory, byPayment, monthSeries, totals } from './stats'
+import { PersonMonthlyBars, SplitBar, usePeople } from './PersonCharts'
 import { daysInMonth, formatBRL, monthLabel, monthName } from './format'
 
 export default function Reports() {
-  const { transactions, categories, members, byLabel, loading } = useCouple()
+  const { transactions, categories, loading } = useCouple()
+  const people = usePeople()
   const { month, setMonth } = useUI()
 
   const monthTx = useMemo(() => transactions.filter((t) => t.date.startsWith(month)), [transactions, month])
@@ -22,11 +24,7 @@ export default function Reports() {
   const biggest = expenses.reduce<(typeof expenses)[number] | null>((a, b) => (a && a.amount >= b.amount ? a : b), null)
   const savingRate = income > 0 ? (balance / income) * 100 : null
   const perDay = expense / daysInMonth(month)
-  const perPerson = members.map((m) => ({
-    id: m.id,
-    name: byLabel(m.id) === 'você' ? 'Você' : byLabel(m.id),
-    spent: expenses.filter((t) => t.created_by === m.id).reduce((s, t) => s + t.amount, 0),
-  }))
+  const payments = useMemo(() => byPayment(monthTx), [monthTx])
 
   if (loading) return <p className="py-20 text-center text-muted" role="status">Carregando…</p>
 
@@ -49,14 +47,27 @@ export default function Reports() {
             {biggest && <dd className="truncate text-xs text-muted">{biggest.description}</dd>}
           </div>
         </dl>
-        {perPerson.length > 1 && expense > 0 && (
-          <div className="mt-5 border-t border-line pt-4">
-            <p className="mb-2 text-sm text-muted">Despesas lançadas por cada um</p>
-            <ul className="space-y-1.5 text-sm">
-              {perPerson.map((p) => (
-                <li key={p.id} className="flex justify-between"><span className="font-medium">{p.name}</span><span className="tabular-nums">{formatBRL(p.spent)}</span></li>
-              ))}
-            </ul>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-1 font-bold">Quem gastou quanto</h2>
+        <p className="mb-4 text-sm text-muted">Despesas de {monthName(month)} por quem fez o lançamento.</p>
+        <SplitBar monthTx={monthTx} />
+        {people.length > 1 && (
+          <div className="mt-6 border-t border-line pt-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Mês a mês</h3>
+              <div className="flex items-center gap-3 text-xs text-muted">
+                {people.map((p) => (
+                  <span key={p.id} className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: p.color }} aria-hidden="true" />
+                    {p.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <PersonMonthlyBars transactions={transactions} endKey={month} />
+            <p className="mt-1 text-xs text-muted">Últimos 6 meses até {monthLabel(month)}.</p>
           </div>
         )}
       </section>
@@ -92,6 +103,38 @@ export default function Reports() {
               ))}
             </ul>
           </div>
+        )}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-1 font-bold">Forma de pagamento</h2>
+        <p className="mb-4 text-sm text-muted">Como as despesas de {monthName(month)} foram pagas.</p>
+        {payments.length === 0 ? (
+          <p className="text-sm text-muted">Sem despesas em {monthLabel(month)}.</p>
+        ) : (
+          <>
+            <div className="flex h-4 overflow-hidden rounded-full bg-canvas" role="img" aria-label="Divisão das despesas por forma de pagamento">
+              {payments.map((p) => (
+                <div key={p.key} style={{ width: `${p.pct}%`, backgroundColor: p.color }} title={`${p.label}: ${formatBRL(p.total)}`} />
+              ))}
+            </div>
+            <ul className="mt-4 space-y-2.5">
+              {payments.map((p) => (
+                <li key={p.key} className="flex items-center gap-3 text-sm">
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: p.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{p.label}</span>
+                    <span className="block text-xs text-muted">{p.count} {p.count === 1 ? 'lançamento' : 'lançamentos'}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted">{Math.round(p.pct)}%</span>
+                  <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{formatBRL(p.total)}</span>
+                </li>
+              ))}
+            </ul>
+            {payments.some((p) => p.key === 'none') && (
+              <p className="mt-3 text-xs text-muted">Lançamentos sem forma de pagamento ficam em “Não informado”. Toque neles em Lançamentos para escolher.</p>
+            )}
+          </>
         )}
       </section>
 

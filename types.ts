@@ -1,5 +1,16 @@
 export type TxType = 'expense' | 'income'
 
+export type PayMethod = 'card' | 'pix' | 'cash'
+
+export const PAY_METHODS: { value: PayMethod; label: string; short: string }[] = [
+  { value: 'card', label: 'Cartão', short: 'Cartão' },
+  { value: 'pix', label: 'Pix / transferência', short: 'Pix' },
+  { value: 'cash', label: 'Dinheiro', short: 'Dinheiro' },
+]
+
+export const payShort = (m: PayMethod | null | undefined): string | null =>
+  PAY_METHODS.find((p) => p.value === m)?.short ?? null
+
 export interface Couple {
   id: string
   name: string
@@ -30,6 +41,7 @@ export interface Transaction {
   amount: number
   date: string // YYYY-MM-DD
   category_id: string | null
+  payment_method: PayMethod | null
   notes: string | null
   created_by: string | null
   created_at: string

@@ -1,13 +1,14 @@
 import { useCouple } from './CoupleContext'
 import { useUI } from './UIContext'
 import { formatBRL } from './format'
-import type { Transaction } from './types'
+import { payShort, type Transaction } from './types'
 
 export default function TransactionRow({ tx, showDate = false }: { tx: Transaction; showDate?: boolean }) {
   const { categoryOf, byLabel } = useCouple()
   const { openEdit } = useUI()
   const cat = categoryOf(tx.category_id)
   const isIncome = tx.type === 'income'
+  const method = isIncome ? null : payShort(tx.payment_method)
 
   return (
     <button type="button" onClick={() => openEdit(tx)} className="flex w-full items-center gap-3 rounded-xl px-1 py-3 text-left hover:bg-canvas">
@@ -21,7 +22,7 @@ export default function TransactionRow({ tx, showDate = false }: { tx: Transacti
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{tx.description}</span>
         <span className="block truncate text-sm text-muted">
-          {cat?.name ?? 'Sem categoria'} · {showDate ? `${tx.date.slice(8, 10)}/${tx.date.slice(5, 7)} · ` : ''}por {byLabel(tx.created_by)}
+          {cat?.name ?? 'Sem categoria'}{method ? ` · ${method}` : ''} · {showDate ? `${tx.date.slice(8, 10)}/${tx.date.slice(5, 7)} · ` : ''}por {byLabel(tx.created_by)}
         </span>
       </span>
       <span className={`shrink-0 font-semibold tabular-nums ${isIncome ? 'text-income' : 'text-ink'}`}>
