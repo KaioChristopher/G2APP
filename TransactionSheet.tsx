@@ -3,11 +3,29 @@ import Sheet from './Sheet'
 import CurrencyInput from './CurrencyInput'
 import { useCouple } from './CoupleContext'
 import { useUI } from './UIContext'
+import { usePlan } from './PlanContext'
 import { errMsg } from './errors'
 import { todayISO } from './format'
 import { PAY_METHODS, type PayMethod, type TxType } from './types'
 
 const LAST_METHOD_KEY = 'g2app.forma'
+const LAST_CARD_KEY = 'g2app.cartao'
+
+function readLastCard(): string | null {
+  try {
+    return localStorage.getItem(LAST_CARD_KEY)
+  } catch {
+    return null
+  }
+}
+
+function saveLastCard(id: string) {
+  try {
+    localStorage.setItem(LAST_CARD_KEY, id)
+  } catch {
+    /* sem armazenamento: tudo bem */
+  }
+}
 
 function readLastMethod(): PayMethod | null {
   try {
@@ -35,6 +53,7 @@ export default function TransactionSheet() {
 function Form() {
   const { composer, closeComposer, showToast } = useUI()
   const { categories, addTransaction, updateTransaction, deleteTransaction, byLabel } = useCouple()
+  const { cards } = usePlan()
   const tx = composer.tx
 
   const [type, setType] = useState<TxType>(tx?.type ?? composer.type)
@@ -43,6 +62,9 @@ function Form() {
   const [date, setDate] = useState(tx?.date ?? todayISO())
   const [categoryId, setCategoryId] = useState<string | null>(tx?.category_id ?? null)
   const [method, setMethod] = useState<PayMethod | null>(tx ? tx.payment_method : readLastMethod())
+  const [cardChoice, setCardChoice] = useState<string | null>(tx ? tx.card_id ?? null : readLastCard())
+  // só vale se o cartão ainda existir
+  const cardId = cardChoice && cards.some((c) => c.id === cardChoice) ? cardChoice : null
   const [notes, setNotes] = useState(tx?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -70,6 +92,7 @@ function Form() {
       date,
       category_id: categoryId,
       payment_method: type === 'expense' ? method : null,
+      card_id: type === 'expense' && method === 'card' ? cardId : null,
       notes: notes.trim() ? notes.trim() : null,
     }
     setSaving(true)
@@ -77,6 +100,7 @@ function Form() {
       if (tx) await updateTransaction(tx.id, input)
       else await addTransaction(input)
       if (input.payment_method) saveLastMethod(input.payment_method)
+      if (input.card_id) saveLastCard(input.card_id)
       showToast(tx ? 'Alterações salvas' : type === 'income' ? 'Receita salva' : 'Despesa salva')
       closeComposer()
     } catch (err) {
@@ -167,6 +191,30 @@ function Form() {
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {type === 'expense' && method === 'card' && (
+          <div>
+            <span className="label">Qual cartão?</span>
+            {cards.length === 0 ? (
+              <p className="text-sm text-muted">Nenhum cartão cadastrado. Cadastre em Mais → Cartões.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {cards.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCardChoice(cardId === c.id ? null : c.id)}
+                    aria-pressed={cardId === c.id}
+                    className={`chip ${cardId === c.id ? 'chip-on' : ''}`}
+                  >
+                    <span className="mr-2 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} aria-hidden="true" />
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

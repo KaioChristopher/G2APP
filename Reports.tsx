@@ -1,15 +1,17 @@
 import { useMemo } from 'react'
 import { useCouple } from './CoupleContext'
 import { useUI } from './UIContext'
+import { usePlan } from './PlanContext'
 import MonthPicker from './MonthPicker'
 import PageHeader from './PageHeader'
 import { Donut, IncomeExpenseBars, SpendingLine } from './Charts'
-import { byCategory, byPayment, monthSeries, totals } from './stats'
+import { budgetRows, byCategory, byPayment, monthSeries, totals } from './stats'
 import { PersonMonthlyBars, SplitBar, usePeople } from './PersonCharts'
 import { daysInMonth, formatBRL, monthLabel, monthName } from './format'
 
 export default function Reports() {
-  const { transactions, categories, loading } = useCouple()
+  const { transactions, categories, loading, isCouple } = useCouple()
+  const { cards } = usePlan()
   const people = usePeople()
   const { month, setMonth } = useUI()
 
@@ -25,6 +27,15 @@ export default function Reports() {
   const savingRate = income > 0 ? (balance / income) * 100 : null
   const perDay = expense / daysInMonth(month)
   const payments = useMemo(() => byPayment(monthTx), [monthTx])
+  const budgets = useMemo(() => budgetRows(monthTx, categories), [monthTx, categories])
+  const cardTotals = useMemo(
+    () =>
+      cards
+        .map((c) => ({ card: c, total: monthTx.filter((t) => t.type === 'expense' && t.card_id === c.id).reduce((s, t) => s + t.amount, 0) }))
+        .filter((r) => r.total > 0)
+        .sort((a, b) => b.total - a.total),
+    [cards, monthTx],
+  )
 
   if (loading) return <p className="py-20 text-center text-muted" role="status">Carregando…</p>
 
@@ -49,6 +60,7 @@ export default function Reports() {
         </dl>
       </section>
 
+      {isCouple && (
       <section className="card p-5">
         <h2 className="mb-1 font-bold">Quem gastou quanto</h2>
         <p className="mb-4 text-sm text-muted">Despesas de {monthName(month)} por quem fez o lançamento.</p>
@@ -71,6 +83,35 @@ export default function Reports() {
           </div>
         )}
       </section>
+      )}
+
+      {budgets.length > 0 && (
+        <section className="card p-5">
+          <h2 className="mb-1 font-bold">Orçamento do mês</h2>
+          <p className="mb-4 text-sm text-muted">Quanto já foi gasto do limite de cada categoria em {monthName(month)}.</p>
+          <ul className="space-y-4">
+            {budgets.map((r) => (
+              <li key={r.category.id}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2 font-medium">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: r.category.color }} aria-hidden="true" />
+                    <span className="truncate">{r.category.name}</span>
+                  </span>
+                  <span className={`shrink-0 tabular-nums ${r.level === 'over' ? 'font-semibold text-expense' : 'text-muted'}`}>
+                    {formatBRL(r.spent)} de {formatBRL(r.budget)}
+                  </span>
+                </div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
+                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(r.pct, 2))}%`, backgroundColor: r.level === 'over' ? '#B04A3C' : r.level === 'warn' ? '#C9A64B' : '#3F7D64' }} />
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  {r.level === 'over' ? `Passou ${formatBRL(r.spent - r.budget)} do limite` : `Restam ${formatBRL(r.budget - r.spent)} (${Math.round(r.pct)}% usado)`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card p-5">
         <h2 className="mb-4 font-bold">Gastos por categoria</h2>
@@ -137,6 +178,22 @@ export default function Reports() {
           </>
         )}
       </section>
+
+      {cardTotals.length > 0 && (
+        <section className="card p-5">
+          <h2 className="mb-1 font-bold">Gastos por cartão</h2>
+          <p className="mb-4 text-sm text-muted">Despesas de {monthName(month)} em cada cartão.</p>
+          <ul className="space-y-2.5">
+            {cardTotals.map((r) => (
+              <li key={r.card.id} className="flex items-center gap-3 text-sm">
+                <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: r.card.color }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate font-medium">{r.card.name}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{formatBRL(r.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card p-5">
         <div className="mb-3 flex items-center justify-between">

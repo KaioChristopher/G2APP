@@ -5,21 +5,26 @@ import { useCouple } from './CoupleContext'
 import PageHeader from './PageHeader'
 import CategorySheet from './CategorySheet'
 import NotificationsCard from './NotificationsCard'
+import Switch from './Switch'
 import { errMsg } from './errors'
+import { formatBRL } from './format'
 import { formatInvite, inviteLink } from './invite'
 import type { Category, TxType } from './types'
 
 export default function SettingsPage() {
   const { profile, email, updateDisplayName, signOut } = useAuth()
-  const { couple, members, categories, live, regenerateInvite } = useCouple()
+  const { couple, members, categories, live, isCouple, regenerateInvite, setMode, setShareSavings } = useCouple()
 
   const [name, setName] = useState(profile?.display_name ?? '')
   const [nameMsg, setNameMsg] = useState<string | null>(null)
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
   const [inviteError, setInviteError] = useState<string | null>(null)
   const [confirmRegen, setConfirmRegen] = useState(false)
+  const [confirmSolo, setConfirmSolo] = useState(false)
+  const [modeError, setModeError] = useState<string | null>(null)
   const [catSheet, setCatSheet] = useState<{ category: Category | null; kind: TxType } | null>(null)
 
+  const me = members.find((m) => m.id === profile?.id)
   const complete = members.length >= 2
   const code = couple?.invite_code ?? ''
 
@@ -67,6 +72,16 @@ export default function SettingsPage() {
     }
   }
 
+  async function changeMode(mode: 'solo' | 'couple') {
+    setModeError(null)
+    try {
+      await setMode(mode)
+      setConfirmSolo(false)
+    } catch (e) {
+      setModeError(errMsg(e))
+    }
+  }
+
   const expenseCats = categories.filter((c) => c.kind === 'expense')
   const incomeCats = categories.filter((c) => c.kind === 'income')
 
@@ -89,7 +104,8 @@ export default function SettingsPage() {
 
       <section className="card space-y-4 p-5">
         <div>
-          <h2 className="font-bold">{couple?.name ?? 'Casal'}</h2>
+          <h2 className="font-bold">{couple?.name ?? 'Seu espaço'}</h2>
+          <p className="mt-0.5 text-sm text-muted">{isCouple ? 'Modo casal: vocês dois veem os mesmos lançamentos.' : 'Modo individual: só você usa este espaço.'}</p>
           <ul className="mt-3 space-y-2">
             {members.map((m) => (
               <li key={m.id} className="flex items-center justify-between text-sm">
@@ -97,11 +113,19 @@ export default function SettingsPage() {
                 {m.id === profile?.id && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">você</span>}
               </li>
             ))}
-            {!complete && <li className="text-sm text-muted">Aguardando seu par entrar…</li>}
+            {isCouple && !complete && <li className="text-sm text-muted">Aguardando seu par entrar…</li>}
           </ul>
         </div>
 
-        {!complete ? (
+        {!isCouple && (
+          <div className="rounded-xl bg-canvas p-4">
+            <p className="text-sm font-medium">Quer dividir com alguém?</p>
+            <p className="mt-0.5 text-sm text-muted">Passe para o modo casal e convide seu par. Tudo o que você já lançou continua aqui.</p>
+            <button type="button" className="btn-primary mt-3 w-full" onClick={() => void changeMode('couple')}>Passar a usar em casal</button>
+          </div>
+        )}
+
+        {isCouple && !complete && (
           <div className="rounded-xl bg-canvas p-4">
             <p className="text-sm font-medium">Convide seu par</p>
             <p className="mt-0.5 text-sm text-muted">Envie o link ou o código. Ao entrar, os dois passam a ver os mesmos dados.</p>
@@ -128,13 +152,40 @@ export default function SettingsPage() {
                 </div>
               </div>
             )}
+
+            <div className="mt-4 border-t border-line pt-3">
+              {!confirmSolo ? (
+                <button type="button" className="text-sm font-medium text-muted hover:text-brand" onClick={() => setConfirmSolo(true)}>Voltar a usar sozinho(a)</button>
+              ) : (
+                <div className="text-sm">
+                  <p className="mb-2">Os convites deixam de funcionar. Voltar para o modo individual?</p>
+                  <div className="flex gap-2">
+                    <button type="button" className="btn-secondary px-4 py-2 text-sm" onClick={() => setConfirmSolo(false)}>Cancelar</button>
+                    <button type="button" className="btn-primary px-4 py-2 text-sm" onClick={() => void changeMode('solo')}>Voltar ao individual</button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        ) : (
-          <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">Vocês dois estão conectados. Tudo que um lança aparece na hora para o outro.</p>
         )}
+
+        {isCouple && complete && <p className="rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">Vocês dois estão conectados. Tudo que um lança aparece na hora para o outro.</p>}
+
+        {modeError && <p role="alert" className="text-sm font-medium text-expense">{modeError}</p>}
       </section>
 
-      <NotificationsCard />
+      {isCouple && me && (
+        <section className="card px-5 py-1">
+          <Switch
+            on={Boolean(me.share_savings)}
+            onChange={(v) => void setShareSavings(v).catch((e) => setModeError(errMsg(e)))}
+            label="Mostrar minhas economias para meu par"
+            hint={me.share_savings ? 'Seu par vê suas caixinhas e saldos, sem poder alterar.' : 'Desligado: só você vê suas caixinhas.'}
+          />
+        </section>
+      )}
+
+      {isCouple && <NotificationsCard />}
 
       <CategoryList title="Categorias de despesas" kind="expense" items={expenseCats} onOpen={(category) => setCatSheet({ category, kind: 'expense' })} />
       <CategoryList title="Categorias de receitas" kind="income" items={incomeCats} onOpen={(category) => setCatSheet({ category, kind: 'income' })} />
@@ -167,6 +218,7 @@ function CategoryList({ title, kind, items, onOpen }: { title: string; kind: TxT
           <button key={c.id} type="button" className="chip" onClick={() => onOpen(c)} aria-label={`Editar categoria ${c.name}`}>
             <span className="mr-2 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} aria-hidden="true" />
             {c.name}
+            {c.monthly_budget ? <span className="ml-1.5 text-xs text-muted">· até {formatBRL(c.monthly_budget)}</span> : null}
           </button>
         ))}
         {items.length === 0 && <p className="text-sm text-muted">Nenhuma categoria ainda.</p>}

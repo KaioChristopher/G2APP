@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './AuthContext'
 import { UIProvider } from './UIContext'
 import { CoupleProvider } from './CoupleContext'
+import { PlanProvider } from './PlanContext'
 import { isConfigured } from './supabase'
 import { Wordmark } from './Logo'
 import Shell from './Shell'
@@ -12,6 +13,10 @@ import Home from './Home'
 import Transactions from './Transactions'
 import Reports from './Reports'
 import SettingsPage from './Settings'
+import Bills from './Bills'
+import Savings from './Savings'
+import Cards from './Cards'
+import More from './More'
 
 function Splash() {
   return (
@@ -67,15 +72,21 @@ function Gate() {
   return (
     <UIProvider>
       <CoupleProvider coupleId={profile.couple_id}>
-        <Routes>
-          <Route element={<Shell />}>
-            <Route index element={<Home />} />
-            <Route path="lancamentos" element={<Transactions />} />
-            <Route path="relatorios" element={<Reports />} />
-            <Route path="configuracoes" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+        <PlanProvider coupleId={profile.couple_id}>
+          <Routes>
+            <Route element={<Shell />}>
+              <Route index element={<Home />} />
+              <Route path="lancamentos" element={<Transactions />} />
+              <Route path="contas" element={<Bills />} />
+              <Route path="economias" element={<Savings />} />
+              <Route path="cartoes" element={<Cards />} />
+              <Route path="relatorios" element={<Reports />} />
+              <Route path="configuracoes" element={<SettingsPage />} />
+              <Route path="mais" element={<More />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </PlanProvider>
       </CoupleProvider>
     </UIProvider>
   )

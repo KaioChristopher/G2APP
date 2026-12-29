@@ -3,17 +3,19 @@ import { Link } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react'
 import { useAuth } from './AuthContext'
 import { useCouple } from './CoupleContext'
+import { usePlan } from './PlanContext'
 import { useUI } from './UIContext'
 import MonthPicker from './MonthPicker'
 import TransactionRow from './TransactionRow'
 import Avatars from './Avatars'
 import { SplitBar } from './PersonCharts'
-import { byCategory, cumulativeBalance, totals } from './stats'
-import { formatBRL, monthName } from './format'
+import { budgetRows, byCategory, cumulativeBalance, dueInfo, totals } from './stats'
+import { formatBRL, formatDayMonth, monthName, todayISO } from './format'
 
 export default function Home() {
-  const { profile } = useAuth()
-  const { couple, transactions, categories, loading, members } = useCouple()
+  const { profile, userId } = useAuth()
+  const { couple, transactions, categories, loading, members, isCouple } = useCouple()
+  const { bills, boxes, boxBalance } = usePlan()
   const { month, setMonth, openNew } = useUI()
 
   const monthTx = useMemo(() => transactions.filter((t) => t.date.startsWith(month)), [transactions, month])
@@ -23,6 +25,13 @@ export default function Home() {
   const recent = monthTx.slice(0, 5)
   const spentPct = income > 0 ? Math.min(100, (expense / income) * 100) : expense > 0 ? 100 : 0
   const firstName = profile?.display_name?.split(' ')[0]
+  const today = todayISO()
+  const openBills = useMemo(() => bills.filter((b) => !b.paid_at).sort((a, b) => (a.due_date < b.due_date ? -1 : 1)), [bills])
+  const lateBills = openBills.filter((b) => b.due_date < today)
+  const openBillsTotal = openBills.reduce((s, b) => s + b.amount, 0)
+  const budgetAlerts = useMemo(() => budgetRows(monthTx, categories).filter((r) => r.level !== 'ok').slice(0, 3), [monthTx, categories])
+  const myBoxes = boxes.filter((b) => b.owner_id === userId)
+  const savedTotal = myBoxes.reduce((s, b) => s + boxBalance(b.id), 0)
 
   if (loading) return <p className="py-20 text-center text-muted" role="status">Carregando…</p>
 
@@ -33,7 +42,7 @@ export default function Home() {
           <h1 className="truncate text-2xl font-bold tracking-tight">{firstName ? `Olá, ${firstName}` : 'Olá'}</h1>
           <p className="truncate text-sm text-muted">
             {couple?.name}
-            {members.length < 2 ? ' · aguardando seu par (convite em Configurações)' : ''}
+            {isCouple && members.length < 2 ? ' · aguardando seu par (convite em Configurações)' : ''}
           </p>
         </div>
         <Avatars />
@@ -70,6 +79,70 @@ export default function Home() {
           <p className={`mt-0.5 text-xl font-bold tabular-nums ${accumulated < 0 ? 'text-expense' : ''}`}>{formatBRL(accumulated)}</p>
         </div>
       </section>
+
+      {openBills.length > 0 ? (
+        <section className="card p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-bold">Contas a pagar</h2>
+            <Link to="/contas" className="btn-ghost">Ver todas</Link>
+          </div>
+          <p className="text-sm text-muted">
+            {openBills.length} em aberto · {formatBRL(openBillsTotal)}
+            {lateBills.length > 0 && <span className="font-semibold text-expense"> · {lateBills.length} atrasada{lateBills.length > 1 ? 's' : ''}</span>}
+          </p>
+          <ul className="mt-2 divide-y divide-line">
+            {openBills.slice(0, 3).map((b) => {
+              const info = dueInfo(b.due_date, today)
+              return (
+                <li key={b.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{b.description}</span>
+                    <span className={`block text-xs ${info.tone === 'late' || info.tone === 'today' ? 'text-expense' : 'text-muted'}`}>{info.label} · {formatDayMonth(b.due_date)}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatBRL(b.amount)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : bills.length === 0 ? (
+        <Link to="/contas" className="card flex items-center justify-between p-4 text-sm hover:bg-canvas">
+          <span><span className="block font-semibold">Contas a pagar</span><span className="text-muted">Cadastre os vencimentos e não esqueça nenhum.</span></span>
+          <span className="btn-ghost">Abrir</span>
+        </Link>
+      ) : null}
+
+      {budgetAlerts.length > 0 && (
+        <section className="card p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-bold">Atenção no orçamento</h2>
+            <Link to="/relatorios" className="btn-ghost">Ver</Link>
+          </div>
+          <ul className="space-y-3.5">
+            {budgetAlerts.map((r) => (
+              <li key={r.category.id}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                  <span className="truncate font-medium">{r.category.name}</span>
+                  <span className={`shrink-0 tabular-nums ${r.level === 'over' ? 'font-semibold text-expense' : 'text-muted'}`}>
+                    {formatBRL(r.spent)} de {formatBRL(r.budget)}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
+                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, r.pct)}%`, backgroundColor: r.level === 'over' ? '#B04A3C' : '#C9A64B' }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Link to="/economias" className="card flex items-center justify-between p-5 hover:bg-canvas">
+        <span>
+          <span className="block text-sm text-muted">Suas economias</span>
+          <span className="block text-xl font-bold tabular-nums">{myBoxes.length > 0 ? formatBRL(savedTotal) : 'Criar caixinha'}</span>
+        </span>
+        <span className="btn-ghost">{myBoxes.length > 0 ? 'Abrir' : 'Começar'}</span>
+      </Link>
 
       {monthTx.length === 0 ? (
         <section className="card p-8 text-center">

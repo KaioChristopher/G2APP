@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import Sheet from './Sheet'
+import CurrencyInput from './CurrencyInput'
 import { useCouple } from './CoupleContext'
 import { CATEGORY_COLORS } from './colors'
 import { errMsg } from './errors'
@@ -16,6 +17,8 @@ export default function CategorySheet({ category, kind, onClose }: Props) {
   const { addCategory, updateCategory, deleteCategory, transactions } = useCouple()
   const [name, setName] = useState(category?.name ?? '')
   const [color, setColor] = useState(category?.color ?? CATEGORY_COLORS[0])
+  const [budget, setBudget] = useState(category?.monthly_budget ?? 0)
+  const isExpense = (category?.kind ?? kind) === 'expense'
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,8 +31,9 @@ export default function CategorySheet({ category, kind, onClose }: Props) {
     setBusy(true)
     setError(null)
     try {
-      if (category) await updateCategory(category.id, { name, color })
-      else await addCategory({ name, kind, color })
+      const monthly_budget = isExpense && budget > 0 ? budget : null
+      if (category) await updateCategory(category.id, { name, color, monthly_budget })
+      else await addCategory({ name, kind, color, monthly_budget })
       onClose()
     } catch (err) {
       setError(errMsg(err))
@@ -56,6 +60,14 @@ export default function CategorySheet({ category, kind, onClose }: Props) {
           <label className="label" htmlFor="cat-nome">Nome</label>
           <input id="cat-nome" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus={!category} />
         </div>
+        {isExpense && (
+          <div>
+            <label className="label" htmlFor="cat-orc">Limite mensal <span className="font-normal text-muted">(opcional)</span></label>
+            <CurrencyInput id="cat-orc" value={budget} onChange={setBudget} />
+            <p className="mt-1.5 text-xs text-muted">Quanto vocês querem gastar no máximo por mês nesta categoria. O app avisa quando chegar perto.</p>
+          </div>
+        )}
+
         <div>
           <span className="label">Cor</span>
           <div className="flex flex-wrap gap-2.5">

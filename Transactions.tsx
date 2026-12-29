@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useCouple } from './CoupleContext'
 import { useUI } from './UIContext'
+import { usePlan } from './PlanContext'
 import MonthPicker from './MonthPicker'
 import PageHeader from './PageHeader'
 import TransactionRow from './TransactionRow'
@@ -15,11 +16,13 @@ const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 
 export default function Transactions() {
   const { transactions, categories, loading } = useCouple()
+  const { cards } = usePlan()
   const { month, setMonth, openNew } = useUI()
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [categoryId, setCategoryId] = useState('')
   const [allMonths, setAllMonths] = useState(false)
+  const [cardFilter, setCardFilter] = useState('')
   const [payFilter, setPayFilter] = useState<'' | PayMethod | 'none'>('')
 
   const filtered = useMemo(() => {
@@ -28,6 +31,7 @@ export default function Transactions() {
       if (!allMonths && !t.date.startsWith(month)) return false
       if (typeFilter !== 'all' && t.type !== typeFilter) return false
       if (categoryId && t.category_id !== categoryId) return false
+      if (cardFilter && t.card_id !== cardFilter) return false
       if (payFilter) {
         if (t.type !== 'expense') return false
         if (payFilter === 'none' ? t.payment_method !== null : t.payment_method !== payFilter) return false
@@ -35,7 +39,7 @@ export default function Transactions() {
       if (q && !norm(t.description).includes(q) && !norm(t.notes ?? '').includes(q)) return false
       return true
     })
-  }, [transactions, month, allMonths, typeFilter, categoryId, payFilter, query])
+  }, [transactions, month, allMonths, typeFilter, categoryId, payFilter, cardFilter, query])
 
   const sums = useMemo(() => totals(filtered), [filtered])
 
@@ -121,6 +125,19 @@ export default function Transactions() {
             ))}
             <option value="none">Não informado</option>
           </select>
+          {cards.length > 0 && (
+            <select
+              className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium"
+              value={cardFilter}
+              onChange={(e) => setCardFilter(e.target.value)}
+              aria-label="Filtrar por cartão"
+            >
+              <option value="">Todos os cartões</option>
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -134,7 +151,7 @@ export default function Transactions() {
         <p className="py-16 text-center text-muted" role="status">Carregando…</p>
       ) : groups.length === 0 ? (
         <div className="card p-8 text-center">
-          <p className="font-semibold">{query || categoryId || payFilter || typeFilter !== 'all' ? 'Nada encontrado com esses filtros' : `Sem lançamentos em ${monthLabel(month)}`}</p>
+          <p className="font-semibold">{query || categoryId || payFilter || cardFilter || typeFilter !== 'all' ? 'Nada encontrado com esses filtros' : `Sem lançamentos em ${monthLabel(month)}`}</p>
           <p className="mt-1 text-sm text-muted">Toque em “+” para registrar um novo.</p>
         </div>
       ) : (

@@ -1,5 +1,5 @@
-import type { Category, PayMethod, Transaction, TxType } from './types'
-import { addMonths } from './format'
+import type { Card, Category, PayMethod, SavingsMove, Transaction, TxType } from './types'
+import { addDaysISO, addMonths, diffDays } from './format'
 
 export const monthOf = (t: Transaction) => t.date.slice(0, 7)
 
@@ -164,4 +164,109 @@ export function personMonthSeries(list: Transaction[], endKey: string, n: number
     points[i].totals[j] += t.amount
   }
   return points
+}
+
+/* ------------------------------ Orçamento ------------------------------ */
+
+export interface BudgetRow {
+  category: Category
+  spent: number
+  budget: number
+  pct: number
+  level: 'ok' | 'warn' | 'over'
+}
+
+/** Categorias de despesa que têm limite mensal, com quanto já foi gasto no mês. */
+export function budgetRows(monthTx: Transaction[], categories: Category[]): BudgetRow[] {
+  const spent = new Map<string, number>()
+  for (const t of monthTx) {
+    if (t.type !== 'expense' || !t.category_id) continue
+    spent.set(t.category_id, (spent.get(t.category_id) ?? 0) + t.amount)
+  }
+  return categories
+    .filter((c) => c.kind === 'expense' && c.monthly_budget && c.monthly_budget > 0)
+    .map((c) => {
+      const budget = c.monthly_budget as number
+      const s = spent.get(c.id) ?? 0
+      const pct = (s / budget) * 100
+      const level: BudgetRow['level'] = pct >= 100 ? 'over' : pct >= 80 ? 'warn' : 'ok'
+      return { category: c, spent: s, budget, pct, level }
+    })
+    .sort((a, b) => b.pct - a.pct)
+}
+
+/* -------------------------------- Cartões -------------------------------- */
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+function clampDay(y: number, m: number, d: number): string {
+  const dim = new Date(y, m, 0).getDate()
+  return `${y}-${pad2(m)}-${pad2(Math.min(d, dim))}`
+}
+
+export interface InvoicePeriod {
+  start: string
+  end: string
+}
+
+/** Fatura em aberto: do dia seguinte ao fechamento anterior até o próximo fechamento (ou o mês, sem dia de fechamento). */
+export function invoicePeriod(closingDay: number | null, today: string): InvoicePeriod {
+  const [y, m] = today.split('-').map(Number)
+  if (!closingDay) return { start: `${y}-${pad2(m)}-01`, end: clampDay(y, m, 31) }
+  const closeThis = clampDay(y, m, closingDay)
+  if (today <= closeThis) {
+    const py = m === 1 ? y - 1 : y
+    const pm = m === 1 ? 12 : m - 1
+    return { start: addDaysISO(clampDay(py, pm, closingDay), 1), end: closeThis }
+  }
+  const ny = m === 12 ? y + 1 : y
+  const nm = m === 12 ? 1 : m + 1
+  return { start: addDaysISO(closeThis, 1), end: clampDay(ny, nm, closingDay) }
+}
+
+export interface CardUsage {
+  used: number
+  period: InvoicePeriod
+  available: number | null
+  pct: number | null
+}
+
+export function cardUsage(list: Transaction[], card: Card, today: string): CardUsage {
+  const period = invoicePeriod(card.closing_day, today)
+  let used = 0
+  for (const t of list) {
+    if (t.type !== 'expense' || t.card_id !== card.id) continue
+    if (t.date >= period.start && t.date <= period.end) used += t.amount
+  }
+  const limit = card.credit_limit && card.credit_limit > 0 ? card.credit_limit : null
+  return {
+    used,
+    period,
+    available: limit === null ? null : limit - used,
+    pct: limit === null ? null : (used / limit) * 100,
+  }
+}
+
+/* ----------------------------- Contas a pagar ----------------------------- */
+
+export type DueTone = 'late' | 'today' | 'soon' | 'later'
+
+export function dueInfo(due: string, today: string): { days: number; label: string; tone: DueTone } {
+  const days = diffDays(due, today)
+  if (days < 0) return { days, label: days === -1 ? 'Venceu ontem' : `Venceu há ${-days} dias`, tone: 'late' }
+  if (days === 0) return { days, label: 'Vence hoje', tone: 'today' }
+  if (days === 1) return { days, label: 'Vence amanhã', tone: 'soon' }
+  if (days <= 7) return { days, label: `Vence em ${days} dias`, tone: 'soon' }
+  return { days, label: `Vence em ${days} dias`, tone: 'later' }
+}
+
+/* -------------------------------- Economias -------------------------------- */
+
+export function balancesByBox(moves: SavingsMove[]): Map<string, number> {
+  const map = new Map<string, number>()
+  for (const m of moves) {
+    const delta = m.kind === 'withdraw' ? -m.amount : m.amount
+    map.set(m.box_id, (map.get(m.box_id) ?? 0) + delta)
+  }
+  return map
 }

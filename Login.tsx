@@ -58,7 +58,7 @@ export default function Login() {
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-6 py-10">
       <Wordmark className="mb-2 text-3xl" />
-      <p className="mb-8 text-muted">As finanças de vocês dois, no mesmo lugar.</p>
+      <p className="mb-8 text-muted">Suas finanças, sozinho ou em casal.</p>
 
       {hasInvite && mode !== 'forgot' && (
         <p className="mb-5 rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand">

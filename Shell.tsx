@@ -1,20 +1,43 @@
-import { NavLink, Outlet } from 'react-router-dom'
-import { BarChart3, Home, List, Plus, Settings } from 'lucide-react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { BarChart3, CreditCard, Home, List, Menu, PiggyBank, Plus, Receipt, Settings } from 'lucide-react'
 import { Wordmark } from './Logo'
 import TransactionSheet from './TransactionSheet'
 import { useUI } from './UIContext'
 import { useCouple } from './CoupleContext'
 
-const items = [
+interface Tab {
+  to: string
+  label: string
+  icon: typeof Home
+  end: boolean
+  forceActive?: boolean
+}
+
+const sidebar: Tab[] = [
   { to: '/', label: 'Início', icon: Home, end: true },
   { to: '/lancamentos', label: 'Lançamentos', icon: List, end: false },
+  { to: '/contas', label: 'Contas a pagar', icon: Receipt, end: false },
+  { to: '/economias', label: 'Economias', icon: PiggyBank, end: false },
+  { to: '/cartoes', label: 'Cartões', icon: CreditCard, end: false },
   { to: '/relatorios', label: 'Relatórios', icon: BarChart3, end: false },
   { to: '/configuracoes', label: 'Configurações', icon: Settings, end: false },
 ]
 
+const MORE_PAGES = ['/mais', '/economias', '/cartoes', '/relatorios', '/configuracoes']
+
 export default function Shell() {
   const { openNew, toast } = useUI()
   const { live, error, reload } = useCouple()
+  const { pathname } = useLocation()
+
+  const left: Tab[] = [
+    { to: '/', label: 'Início', icon: Home, end: true },
+    { to: '/lancamentos', label: 'Lançamentos', icon: List, end: false },
+  ]
+  const right: Tab[] = [
+    { to: '/contas', label: 'Contas', icon: Receipt, end: false },
+    { to: '/mais', label: 'Mais', icon: Menu, end: false, forceActive: MORE_PAGES.includes(pathname) },
+  ]
 
   return (
     <div className="min-h-[100dvh] md:flex">
@@ -22,7 +45,7 @@ export default function Shell() {
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface p-5 md:flex">
         <Wordmark className="mb-8 text-xl" />
         <nav className="flex flex-1 flex-col gap-1" aria-label="Principal">
-          {items.map(({ to, label, icon: Icon, end }) => (
+          {sidebar.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -61,7 +84,7 @@ export default function Shell() {
         aria-label="Principal"
       >
         <div className="relative mx-auto grid max-w-md grid-cols-5 items-end px-1">
-          {items.slice(0, 2).map((it) => (
+          {left.map((it) => (
             <TabLink key={it.to} {...it} />
           ))}
           <div className="flex justify-center">
@@ -74,7 +97,7 @@ export default function Shell() {
               <Plus size={26} aria-hidden="true" />
             </button>
           </div>
-          {items.slice(2).map((it) => (
+          {right.map((it) => (
             <TabLink key={it.to} {...it} />
           ))}
         </div>
@@ -94,12 +117,12 @@ export default function Shell() {
   )
 }
 
-function TabLink({ to, label, icon: Icon, end }: (typeof items)[number]) {
+function TabLink({ to, label, icon: Icon, end, forceActive }: Tab) {
   return (
     <NavLink
       to={to}
       end={end}
-      className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10.5px] font-semibold ${isActive ? 'text-brand' : 'text-muted'}`}
+      className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10.5px] font-semibold ${isActive || forceActive ? 'text-brand' : 'text-muted'}`}
     >
       <Icon size={22} aria-hidden="true" />
       {label}

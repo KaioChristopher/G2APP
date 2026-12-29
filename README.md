@@ -184,13 +184,16 @@ format.ts · stats.ts · supabase.ts · ...      utilitários
 
 ## Atualizações
 
-**Atualização 2: avisos do parceiro, forma de pagamento e gastos por pessoa**
-1. Primeiro rode `atualizacao-2-avisos.sql` no SQL Editor do Supabase (só adiciona colunas; nenhum dado é perdido; já inclui a atualização anterior).
+**Atualização 3: contas a pagar, cartões, economias, modo sozinho ou casal, orçamento**
+1. Primeiro rode `atualizacao-3.sql` no SQL Editor do Supabase (só adiciona tabelas e colunas; nenhum dado é perdido; já inclui as atualizações anteriores).
 2. Depois envie **todos** os arquivos desta pasta ao GitHub, substituindo os de mesmo nome. O Netlify publica sozinho.
 
 Novidades:
-- **Avisos do parceiro:** quando o seu par adicionar, editar ou excluir um lançamento, aparece uma mensagem dizendo o que foi, com som e vibração (app aberto) ou notificação do celular (app em segundo plano). Configure em Configurações → Avisos do seu par. Se o app ficou fechado, o aviso aparece ao abrir de novo.
-- Cada despesa pode ser marcada como Cartão, Pix / transferência ou Dinheiro, com filtro em Lançamentos e seção própria em Relatórios.
-- Relatórios e Início mostram quanto cada um gastou.
+- **Sozinho ou em casal:** no primeiro acesso você escolhe. Em Configurações dá para passar de sozinho para casal (e voltar, enquanto o par não entrou).
+- **Contas a pagar:** cadastre vencimentos, repita todo mês e marque como paga. O pagamento vira uma despesa automaticamente.
+- **Cartões:** nome, limite, dia de fechamento e vencimento. Ao lançar uma despesa no cartão você escolhe qual cartão foi usado; a tela Cartões mostra a fatura atual e o disponível.
+- **Economias (caixinhas):** metas, guardar, retirar e registrar rendimento. Em modo casal, cada pessoa decide se o par pode ver as suas caixinhas (chave "Mostrar minhas economias").
+- **Orçamento:** limite mensal por categoria (Configurações → categoria), com alerta na tela Início e nos Relatórios.
+- Navegação: Início, Lançamentos, Contas, Mais (Economias, Cartões, Relatórios, Configurações).
 
-Limite: o navegador só entrega o aviso enquanto o app está aberto ou em segundo plano. Para avisar com o app totalmente fechado seria preciso um servidor de notificações push (possível numa próxima etapa). No iPhone, a vibração não existe e a notificação só funciona com o app instalado na tela inicial.
+Observações: o saldo das caixinhas é um controle à parte e não altera o "Sobrou" do mês. A fatura do cartão soma só os gastos marcados com aquele cartão.

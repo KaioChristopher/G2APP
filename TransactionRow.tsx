@@ -1,14 +1,17 @@
 import { useCouple } from './CoupleContext'
 import { useUI } from './UIContext'
+import { usePlan } from './PlanContext'
 import { formatBRL } from './format'
 import { payShort, type Transaction } from './types'
 
 export default function TransactionRow({ tx, showDate = false }: { tx: Transaction; showDate?: boolean }) {
   const { categoryOf, byLabel } = useCouple()
+  const { cards } = usePlan()
   const { openEdit } = useUI()
   const cat = categoryOf(tx.category_id)
   const isIncome = tx.type === 'income'
-  const method = isIncome ? null : payShort(tx.payment_method)
+  const card = tx.card_id ? cards.find((c) => c.id === tx.card_id) : undefined
+  const method = isIncome ? null : card ? card.name : payShort(tx.payment_method)
 
   return (
     <button type="button" onClick={() => openEdit(tx)} className="flex w-full items-center gap-3 rounded-xl px-1 py-3 text-left hover:bg-canvas">
