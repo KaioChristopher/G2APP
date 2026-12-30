@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js'
 import { isConfigured, supabase } from './supabase'
 import { authError, errMsg } from './errors'
+import { authLink } from './authLink'
 import type { Profile } from './types'
 
 interface AuthState {
@@ -11,6 +12,12 @@ interface AuthState {
   profile: Profile | null
   loading: boolean
   recovery: boolean
+  /** Há um link de recuperação (formato token_hash) esperando o toque em "Continuar". */
+  pendingRecoveryLink: boolean
+  /** Aviso sobre um link inválido ou expirado, para mostrar no login. */
+  linkNotice: string | null
+  verifyRecoveryLink(): Promise<void>
+  clearLinkNotice(): void
   signIn(email: string, password: string): Promise<void>
   /** Retorna true se a conta já está ativa; false se falta confirmar o e-mail. */
   signUp(name: string, email: string, password: string): Promise<boolean>
@@ -28,7 +35,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionChecked, setSessionChecked] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [profileFor, setProfileFor] = useState<string | null>(null)
-  const [recovery, setRecovery] = useState(false)
+  const [recovery, setRecovery] = useState(authLink.recovery)
+  const [linkToken, setLinkToken] = useState<string | null>(authLink.tokenHash)
+  const [linkNotice, setLinkNotice] = useState<string | null>(authLink.error)
 
   const userId = session?.user.id ?? null
   // "Carregando" enquanto a sessão não foi lida ou o perfil da pessoa logada ainda não chegou
@@ -47,6 +56,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     return () => data.subscription.unsubscribe()
   }, [])
+
+  // Se o link de recuperação não gerou sessão (expirou, já foi usado...), não fica preso na tela de nova senha
+  useEffect(() => {
+    if (sessionChecked && !session && recovery) setRecovery(false)
+  }, [sessionChecked, session, recovery])
 
   const fetchProfile = useCallback(async (id: string) => {
     const { data, error } = await supabase.from('profiles').select('id, display_name, couple_id').eq('id', id).maybeSingle()
@@ -83,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.origin },
+      options: { data: { display_name: name.trim() }, emailRedirectTo: `${window.location.origin}/` },
     })
     if (error) throw new Error(authError(error.message))
     // Supabase devolve usuário sem identidades quando o e-mail já existe (proteção contra enumeração)
@@ -99,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const resetPassword = useCallback(async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` })
     if (error) throw new Error(authError(error.message))
   }, [])
 
@@ -108,6 +122,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(authError(error.message))
     setRecovery(false)
   }, [])
+
+  const verifyRecoveryLink = useCallback(async () => {
+    if (!linkToken) return
+    const { error } = await supabase.auth.verifyOtp({ token_hash: linkToken, type: 'recovery' })
+    setLinkToken(null)
+    if (error) {
+      setLinkNotice(authError(error.message))
+      return
+    }
+    setRecovery(true)
+  }, [linkToken])
+
+  const clearLinkNotice = useCallback(() => setLinkNotice(null), [])
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return
@@ -136,6 +163,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       recovery,
+      pendingRecoveryLink: linkToken !== null,
+      linkNotice,
+      verifyRecoveryLink,
+      clearLinkNotice,
       signIn,
       signUp,
       signOut,
@@ -144,7 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       updateDisplayName,
     }),
-    [session, userId, profile, loading, recovery, signIn, signUp, signOut, resetPassword, setNewPassword, refreshProfile, updateDisplayName],
+    [session, userId, profile, loading, recovery, linkToken, linkNotice, verifyRecoveryLink, clearLinkNotice, signIn, signUp, signOut, resetPassword, setNewPassword, refreshProfile, updateDisplayName],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

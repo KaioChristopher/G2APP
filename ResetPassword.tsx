@@ -5,7 +5,7 @@ import { Alert, AuthLayout, PasswordField, StrengthMeter, SubmitButton } from '.
 import { errMsg } from './errors'
 
 export default function ResetPassword() {
-  const { setNewPassword } = useAuth()
+  const { setNewPassword, signOut } = useAuth()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -73,6 +73,7 @@ export default function ResetPassword() {
           {error && <Alert tone="error">{error}</Alert>}
 
           <SubmitButton busy={busy} busyText="Salvando…">Salvar nova senha</SubmitButton>
+          <button type="button" onClick={() => void signOut()} className="w-full text-center text-sm font-medium text-muted hover:text-brand">Cancelar e voltar ao login</button>
         </form>
       </div>
     </AuthLayout>

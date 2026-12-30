@@ -181,6 +181,27 @@ format.ts · stats.ts · supabase.ts · ...      utilitários
 | E-mail de confirmação não chega | Desative "Confirm email" ou configure SMTP (passo 3) |
 | Não atualiza em tempo real | Confira Database → Publications → `supabase_realtime` |
 | Link de e-mail abre `localhost` | Ajuste Site URL / Redirect URLs (passo 3) |
+| Link de redefinir senha diz que expirou ou já foi usado | Peça um novo link e use o modelo de e-mail da seção "Redefinição de senha" |
+
+## Redefinição de senha: configuração no Supabase
+
+O e-mail de "Esqueci minha senha" depende de duas configurações no Supabase. Sem elas o link falha.
+
+**1. Endereços permitidos** (Authentication → URL Configuration)
+- **Site URL:** o endereço do seu site, por exemplo `https://SEU-SITE.netlify.app` (sem barra no final). Se ficar `http://localhost:3000`, o link do e-mail abre uma página que não existe.
+- **Redirect URLs:** adicione os dois: `https://SEU-SITE.netlify.app/**` e `https://SEU-SITE.netlify.app`.
+
+**2. Modelo do e-mail (recomendado, evita "link expirado")**
+Alguns programas de e-mail (Gmail, Outlook, antivírus) abrem os links sozinhos para checar segurança e acabam "gastando" o link antes de você tocar. Para evitar isso, em Authentication → Email Templates → **Reset Password**, troque o conteúdo por:
+
+```html
+<h2>Redefinir senha</h2>
+<p>Toque no link abaixo para criar uma nova senha no G2APP:</p>
+<p><a href="{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery">Criar nova senha</a></p>
+<p>Se não foi você que pediu, ignore este e-mail.</p>
+```
+
+Com esse modelo, o link só é validado quando você toca em **Continuar** dentro do app. O app aceita os dois formatos de link (o padrão e este).
 
 ## Atualizações
 

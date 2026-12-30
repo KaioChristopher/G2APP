@@ -24,10 +24,11 @@ const COPY: Record<Mode, { title: string; subtitle: string; button: string; busy
 }
 
 export default function Login() {
-  const { signIn, signUp, resetPassword } = useAuth()
+  const { signIn, signUp, resetPassword, linkNotice, clearLinkNotice } = useAuth()
   const hasInvite = Boolean(getStoredInvite())
 
-  const [mode, setMode] = useState<Mode>(hasInvite ? 'signup' : 'signin')
+  const [mode, setMode] = useState<Mode>(linkNotice ? 'forgot' : hasInvite ? 'signup' : 'signin')
+  const [notice, setNotice] = useState<string | null>(linkNotice)
   const [done, setDone] = useState<Done>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -50,6 +51,8 @@ export default function Login() {
 
   function switchMode(next: Mode) {
     setMode(next)
+    setNotice(null)
+    clearLinkNotice()
     setDone(null)
     setError(null)
     setFieldErrors({})
@@ -91,6 +94,7 @@ export default function Login() {
         }
       } else {
         await resetPassword(email)
+        setNotice(null)
         setCooldown(RESEND_SECONDS)
         setDone('reset')
       }
@@ -182,6 +186,11 @@ export default function Login() {
           </div>
         )}
 
+        {notice && (
+          <div className="mb-4">
+            <Alert tone="error">{notice}</Alert>
+          </div>
+        )}
         <h1 className="text-2xl font-bold tracking-tight">{copy.title}</h1>
         <p className="mb-6 mt-1 text-muted">{copy.subtitle}</p>
 

@@ -8,6 +8,7 @@ import { Wordmark } from './Logo'
 import Shell from './Shell'
 import Login from './Login'
 import ResetPassword from './ResetPassword'
+import RecoveryLink from './RecoveryLink'
 import Onboarding from './Onboarding'
 import Home from './Home'
 import Transactions from './Transactions'
@@ -60,11 +61,12 @@ function ProfileError() {
 }
 
 function Gate() {
-  const { loading, session, profile, recovery } = useAuth()
+  const { loading, session, profile, recovery, pendingRecoveryLink } = useAuth()
 
   if (!isConfigured) return <SetupNeeded />
+  if (pendingRecoveryLink) return <RecoveryLink />
+  if (recovery && session) return <ResetPassword />
   if (loading) return <Splash />
-  if (recovery) return <ResetPassword />
   if (!session) return <Login />
   if (!profile) return <ProfileError />
   if (!profile.couple_id) return <Onboarding />
