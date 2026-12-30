@@ -21,7 +21,7 @@ import More from './More'
 function Splash() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center" role="status" aria-label="Carregando">
-      <Wordmark className="text-2xl opacity-70" />
+      <Wordmark className="animate-pulse text-2xl" />
     </div>
   )
 }
